@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Когда выходить</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Выход">
+<meta name="theme-color" content="#f6f3fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15121f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="modulepreload" href="core.js">
+<link rel="modulepreload" href="route40.js">
+<link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Calm winter Y2K in flat colour: a plain off-white (or night) ground with light snow, white cards with a hairline
+   edge, one pink accent for small things, a dark main button, solid green for "go now". The light is a graphite
+   capsule with a kitten perched on top; it takes all the free height (fitLight). Bus 40 hides in a panel above
+   (swipe down / up). The strip under the status bar stays plain so Safari has nothing to blur there. */
+@font-face { font-family: "Unbounded"; font-weight: 200 900; font-display: swap; src: url(fonts/unbounded-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Unbounded"; font-weight: 200 900; font-display: swap; src: url(fonts/unbounded-cyrillic.woff2) format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url(fonts/manrope-latin.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url(fonts/manrope-cyrillic.woff2) format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+:root {
+  --bg: #f6f3fb;
+  --ink: #221a30;
+  --muted: #7b7090;
+  --card: #ffffff;
+  --card-edge: #ebe4f4;
+  --shadow: 0 1px 2px rgba(34, 26, 48, .04), 0 8px 22px rgba(34, 26, 48, .06);
+  --accent: #ff4f8b;
+  --btn-bg: #221a30; --btn-fg: #ffffff;
+  --go-solid: #16b877; --go-solid-fg: #ffffff;
+  --stop: #e63e66; --stop-tint: #fde8ee;
+  --go: #0e9b69; --go-tint: #e2f6ee;
+  --warn: #b4530f;
+  --snow: rgba(140, 120, 200, .35);
+  --housing: #241d33; --housing-edge: #332a47;
+  --lens-off: #2e2742; --figure-off: #423a5c;
+  --lens-red: #ff4d6d; --lens-green: #19c37d;
+  --snowcap: #ffffff;
+  --display: "Unbounded", ui-rounded, -apple-system, system-ui, sans-serif;
+  --text: "Manrope", -apple-system, system-ui, sans-serif;
+  --lh: clamp(150px, min(32vh, 60vw), 320px); /* first paint only; fitLight() sets the real size */
+  --perch: .37;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15121f; --ink: #f2eefa; --muted: #a399b8; --card: #1f1a2c; --card-edge: #2c2540;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 22px rgba(0, 0, 0, .25);
+    --btn-bg: #f2eefa; --btn-fg: #15121f;
+    --stop: #ff6b8e; --stop-tint: #3a1d2b; --go: #3ddc9b; --go-tint: #173328;
+    --warn: #ffb37a; --snow: rgba(255, 255, 255, .35);
+    --housing: #0f0c17; --housing-edge: #2a2338; --lens-off: #221c30; --figure-off: #3a3250; --snowcap: #d6d0e6;
+    color-scheme: dark;
+  }
+}
+body.bus-open, body.tight { --perch: 0; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overscroll-behavior-y: none; background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.35 var(--text); overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+body::after { /* light snow, kept out of the status-bar strip */
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(circle, var(--snow) 1.6px, transparent 2.2px), radial-gradient(circle, var(--snow) 1.1px, transparent 1.6px);
+  background-size: 120px 140px, 70px 90px; background-position: 0 0, 35px 50px;
+  animation: snow 22s linear infinite;
+  -webkit-mask-image: linear-gradient(to bottom, transparent calc(env(safe-area-inset-top, 0px) + 6px), #000 calc(env(safe-area-inset-top, 0px) + 80px));
+  mask-image: linear-gradient(to bottom, transparent calc(env(safe-area-inset-top, 0px) + 6px), #000 calc(env(safe-area-inset-top, 0px) + 80px));
+}
+@keyframes snow { to { background-position: 30px 140px, 60px 140px; } }
+main {
+  max-width: 460px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 20px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@supports (height: 1svh) { main { min-height: 100svh; } }
+body.bus-open main { gap: 10px; }
+[hidden] { display: none !important; }
+.num { font-variant-numeric: tabular-nums; }
+.ico { width: 18px; height: 18px; flex: none; }
+.card { background: var(--card); border: 1px solid var(--card-edge); box-shadow: var(--shadow); }
+
+/* ---- bus panel ---- */
+.bus-panel { height: 0; overflow: hidden; transition: height .32s var(--ease); margin: 0 -12px -12px; padding: 0 12px; flex: none; }
+body.bus-open .bus-panel { margin-bottom: 0; }
+.bus-panel.dragging { transition: none; }
+.bus { border-radius: 24px; padding: 14px 16px 16px; margin: 6px 0 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(34, 26, 48, .05); }
+.bus-head { display: flex; align-items: center; gap: 10px; }
+.bus-badge { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.bus-badge .ico { width: 19px; height: 19px; }
+.bus-title { font: 700 15px/1.2 var(--display); letter-spacing: -.01em; }
+.bus-where { font-size: 13px; color: var(--muted); }
+.bus-main { font: 700 24px/1.15 var(--display); letter-spacing: -.02em; }
+.bus-main.go { color: var(--go); }
+.bus-main.idle { font: 600 17px/1.3 var(--text); color: var(--muted); }
+.bus-sub { font-size: 15px; font-weight: 600; }
+.bus-sub .muted, .bus-extra { color: var(--muted); font-weight: 500; }
+.bus-extra { font-size: 14px; }
+.warn { color: var(--warn); font-size: 14px; font-weight: 700; }
+.grabber { align-self: center; flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 12px; border-radius: 999px; font: 600 14px/1 var(--text); color: var(--ink); }
+.grabber .ico-bus { width: 17px; height: 17px; color: var(--accent); }
+.grabber .ico-chev { width: 16px; height: 16px; color: var(--muted); }
+
+/* ---- stage: the light with the kitten, and the countdown ---- */
+.signal { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 18px 14px; border-radius: 30px; transition: padding .3s var(--ease); }
+body.bus-open .signal { padding: 12px 14px; }
+.light { position: relative; flex: none; padding-top: calc(var(--lh) * var(--perch)); transition: padding .3s var(--ease); }
+.mascot { position: absolute; top: 0; left: 50%; width: calc(var(--lh) * .46); transform: translateX(-50%); transition: opacity .25s, width .3s var(--ease); z-index: 2; }
+body.bus-open .mascot, body.tight .mascot { opacity: 0; pointer-events: none; }
+.snowcap { position: absolute; left: -2px; width: calc(100% + 4px); top: calc(var(--lh) * var(--perch) - 5px); height: calc(var(--lh) * .17); z-index: 1; filter: drop-shadow(0 2px 2px rgba(34, 26, 48, .18)); transition: top .3s var(--ease), height .3s var(--ease); }
+.housing {
+  position: relative; height: var(--lh); width: calc(var(--lh) * .52); border-radius: calc(var(--lh) * .26); background: var(--housing);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-evenly;
+  box-shadow: inset 0 0 0 2px var(--housing-edge), 0 12px 26px rgba(34, 26, 48, .22);
+  transition: width .3s var(--ease), height .3s var(--ease);
+}
+.lens { flex: none; width: calc(var(--lh) * .52 - 28px); height: calc(var(--lh) * .52 - 28px); border-radius: 50%; position: relative; overflow: hidden; display: grid; place-items: center;
+  background: var(--lens-off); box-shadow: inset 0 3px 8px rgba(0, 0, 0, .35); transition: width .3s var(--ease), height .3s var(--ease), background-color .2s; }
+.lens::after { content: ""; position: absolute; left: 18%; top: 9%; width: 40%; height: 20%; border-radius: 50%; background: rgba(255, 255, 255, .16); transform: rotate(-18deg); }
+.lens svg { width: 68%; height: 68%; display: block; }
+.lens .kit { fill: var(--figure-off); } .lens .kit-line { stroke: var(--figure-off); }
+.lens .face, .lens .face-line, .lens .blush { opacity: 0; }
+.lens .face { fill: #2b1d3d; } .lens .face-line { stroke: #2b1d3d; } .lens .blush { fill: #ffb0c6; }
+.lens.on .kit { fill: #fff; } .lens.on .kit-line { stroke: #fff; }
+.lens.on .face, .lens.on .face-line { opacity: 1; } .lens.on .blush { opacity: .9; }
+.lens.on.red { background: var(--lens-red); box-shadow: 0 0 26px 2px rgba(255, 77, 109, .5); }
+.lens.on.green { background: var(--lens-green); box-shadow: 0 0 26px 2px rgba(25, 195, 125, .45); }
+.lens.blink { animation: blink 1s steps(2, start) infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.readout { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: calc(var(--lh) * var(--perch)); transition: margin .3s var(--ease); }
+.cap { font: 600 13px/1.2 var(--text); color: var(--muted); text-align: center; }
+.count { font: 700 calc(var(--lh) * .25)/1 var(--display); letter-spacing: -.03em; padding: .28em .36em .3em; border-radius: .42em; min-width: 2.1em; text-align: center; transition: font-size .3s var(--ease), color .2s, background-color .2s; }
+.count.red { color: var(--stop); background: var(--stop-tint); }
+.count.green { color: var(--go); background: var(--go-tint); }
+
+/* ---- leave ---- */
+.leave { flex: none; border-radius: 26px; padding: 16px 20px 18px; transition: background-color .25s, color .25s; }
+.leave .label { font-size: 15px; font-weight: 600; color: var(--muted); }
+.leave .big { font: 700 clamp(44px, min(14vw, 8.5vh), 80px)/1.05 var(--display); letter-spacing: -.035em; margin: 6px 0 6px; }
+body.bus-open .leave .big { font-size: clamp(36px, min(11vw, 6vh), 56px); margin: 4px 0; }
+body.bus-open .leave .sub { display: none; }
+.leave .sub { font-size: 14px; color: var(--muted); }
+.leave.now { background: var(--go-solid); border-color: var(--go-solid); color: var(--go-solid-fg); }
+.leave.now .label, .leave.now .sub { color: rgba(255, 255, 255, .85); }
+
+/* ---- controls ---- */
+.controls { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; background: none; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sync { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 15px 20px; border-radius: 999px; background: var(--btn-bg); color: var(--btn-fg); font: 700 15px/1 var(--text); transition: transform .12s; }
+.sync .ico { color: var(--accent); }
+.sync:active { transform: scale(.98); }
+.chips { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; padding: 0 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; padding: 4px 0; text-align: left; line-height: 1.25; }
+.chip b { color: var(--ink); font-weight: 800; }
+.chip .ico { width: 15px; height: 15px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px; }
+.stepper button { width: 34px; height: 34px; border-radius: 50%; background: var(--btn-bg); color: var(--btn-fg); font: 700 19px/1 var(--text); }
+.stepper span { min-width: 58px; text-align: center; font-size: 14px; font-weight: 700; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translateX(-50%); background: var(--btn-bg); color: var(--btn-fg); padding: 12px 18px; border-radius: 16px; font: 600 15px/1.3 var(--text); width: max-content; max-width: calc(100% - 32px); text-align: center; z-index: 5; box-shadow: 0 10px 26px rgba(34, 26, 48, .25); }
+@media (prefers-reduced-motion: reduce) {
+  body::after, .lens.blink { animation: none; }
+  .bus-panel, .housing, .lens, .count, .mascot, .snowcap, .light, .readout, .signal, .leave { transition: none; }
+}
+</style>
+</head>
+<body>
+<main>
+<section class="bus-panel" id="busPanel" aria-label="Автобус 40 в центр" aria-hidden="true">
+  <div class="card bus" id="busCard">
+    <div class="bus-head"><span class="bus-badge"><svg class="ico ico-bus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 6 2 7" /><path d="M10 6h4" /><path d="m22 7-2-1" /><rect width="16" height="16" x="4" y="3" rx="2" /><path d="M4 11h16" /><path d="M8 15h.01" /><path d="M16 15h.01" /><path d="M6 19v2" /><path d="M18 21v-2" /></svg></span><div><div class="bus-title">Автобус 40</div><div class="bus-where">в сторону центра</div></div></div>
+    <div id="busBody"><div class="bus-main idle">подключаюсь…</div></div>
+  </div>
+</section>
+<button class="card grabber" id="grabber" type="button" aria-controls="busPanel" aria-expanded="false"><svg class="ico ico-bus" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 6 2 7" /><path d="M10 6h4" /><path d="m22 7-2-1" /><rect width="16" height="16" x="4" y="3" rx="2" /><path d="M4 11h16" /><path d="M8 15h.01" /><path d="M16 15h.01" /><path d="M6 19v2" /><path d="M18 21v-2" /></svg><span id="grabberText">Автобус 40</span><span id="grabberChev"><svg class="ico ico-chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="m6 9 6 6 6-6" /></svg></span></button>
+
+<section class="card signal" aria-label="Светофор сейчас">
+  <div class="light">
+    <svg class="mascot" viewBox="0 0 120 116" aria-hidden="true"><g stroke="#e7b3c8" stroke-width="1.6"><path d="M84 104 C100 106 108 96 104 84 C102.6 79.6 99 77.6 95.6 78.6" fill="none" stroke="#f6c0d4" stroke-width="9" stroke-linecap="round"/><path d="M38.6 68 C32.6 78 31.4 92 34.2 101.4 C35.6 106 39.4 108.4 44 108.4 H76 C80.6 108.4 84.4 106 85.8 101.4 C88.6 92 87.4 78 81.4 68 Z" fill="#ffe9f1"/><ellipse cx="49" cy="108" rx="8.6" ry="5" fill="#fff6fa"/><ellipse cx="71" cy="108" rx="8.6" ry="5" fill="#fff6fa"/><path d="M27.6 44 C26.6 34 27.6 24 30.4 16.6 C31.2 14.6 33.6 14.2 35 15.8 L47.4 29.4 Z" fill="#ffeaf2"/><path d="M92.4 44 C93.4 34 92.4 24 89.6 16.6 C88.8 14.6 86.4 14.2 85 15.8 L72.6 29.4 Z" fill="#ffeaf2"/><ellipse cx="60" cy="52" rx="34.5" ry="27.5" fill="#ffe9f1"/></g><path d="M102.6 92 l-6.4 2.2 M104 84.4 l-6.4.6" stroke="#f09ab9" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="92" rx="13" ry="11" fill="#ffffff"/><path d="M45.4 108 v-3 M52.6 108 v-3 M67.4 108 v-3 M74.6 108 v-3" stroke="#f0aac4" stroke-width="1.6" stroke-linecap="round"/><path d="M31.6 36 C31.4 30.4 32 25.6 33.4 21.8 L41.6 30.4 Z M88.4 36 C88.6 30.4 88 25.6 86.6 21.8 L78.4 30.4 Z" fill="#ffb3cb"/><path d="M52.4 30 v6 M60 28.6 v8 M67.6 30 v6" stroke="#f4a7c2" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="46.4" cy="54" rx="6.2" ry="7.2" fill="#2b1d3d"/><ellipse cx="73.6" cy="54" rx="6.2" ry="7.2" fill="#2b1d3d"/><circle cx="48.6" cy="51" r="2.4" fill="#fff"/><circle cx="75.8" cy="51" r="2.4" fill="#fff"/><circle cx="44.6" cy="57.2" r="1.1" fill="#fff"/><circle cx="71.8" cy="57.2" r="1.1" fill="#fff"/><ellipse cx="36.4" cy="63.4" rx="6.4" ry="3.6" fill="#ff9fbd" opacity=".75"/><ellipse cx="83.6" cy="63.4" rx="6.4" ry="3.6" fill="#ff9fbd" opacity=".75"/><path d="M57.4 60.4 h5.2 c.9 0 1.3 1 .7 1.6 l-2.6 2.6 a1 1 0 0 1-1.4 0 l-2.6-2.6 c-.6-.6-.2-1.6.7-1.6 z" fill="#ff6f96"/><path d="M54.2 66.4 c1.6 2 4 2 5.8 0 c1.8 2 4.2 2 5.8 0" fill="none" stroke="#2b1d3d" stroke-width="2" stroke-linecap="round"/><path d="M22 58 l11 2 M22.6 66 l10.6-1.6 M98 58 l-11 2 M97.4 66 l-10.6-1.6" stroke="#2b1d3d" stroke-opacity=".3" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(-8 60 30)"><path d="M32 30 C34.4 12 52 2.4 72 3 C86 3.4 96.6 9.6 101.4 18.4 C96.4 16.4 91 17.6 87.6 21.6 L88 30 Z" fill="#ff5a80"/><rect x="27" y="25" width="66" height="12" rx="6" fill="#ffffff"/><rect x="27" y="31" width="66" height="6" rx="3" fill="#ece6fa"/><circle cx="101" cy="20" r="6.8" fill="#ffffff"/><circle cx="102.4" cy="21.6" r="3.6" fill="#ece6fa"/></g></svg>
+    <svg class="snowcap" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><path d="M0 32 C0 13 22 0 50 0 C78 0 100 13 100 32 C95 28 91 34 85 30 C79 26 73 33 66 29 C60 26 54 33 47 29 C41 26 35 33 28 29 C22 26 16 33 10 29 C6 27 3 29 0 32 Z" fill="var(--snowcap)"/></svg>
+    <div class="housing" aria-hidden="true">
+      <div class="lens red" id="lensRed"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="kit-line" d="M44.5 57.5 C52.5 58 57.5 53.5 56.8 46.5 C56.4 42.6 53.6 40.6 50.6 41.6" fill="none" stroke-width="4.6" stroke-linecap="round"/><path class="kit" d="M22.8 31.5 C18.4 37.4 16.6 45.8 17.4 52.6 C18 57.9 21.2 61 25.6 61 H38.4 C42.8 61 46 57.9 46.6 52.6 C47.4 45.8 45.6 37.4 41.2 31.5 Z"/><path class="kit" d="M16.6 21 C16.4 15.6 16.9 9.6 18.3 4.9 C18.8 3.2 20.7 2.8 21.9 4 L27.6 10.4 C29 10.1 30.5 9.9 32 9.9 C33.5 9.9 35 10.1 36.4 10.4 L42.1 4 C43.3 2.8 45.2 3.2 45.7 4.9 C47.1 9.6 47.6 15.6 47.4 21 C47.1 29 40.6 34.6 32 34.6 C23.4 34.6 16.9 29 16.6 21 Z"/><g class="blush"><ellipse cx="21.6" cy="26.4" rx="3" ry="1.8"/><ellipse cx="42.4" cy="26.4" rx="3" ry="1.8"/></g><g class="face"><ellipse cx="25.8" cy="21.4" rx="2.3" ry="2.9"/><ellipse cx="38.2" cy="21.4" rx="2.3" ry="2.9"/><path d="M30.4 25.3 h3.2 c.5 0 .7.5.4.9 l-1.6 1.6 a.6.6 0 0 1-.8 0 l-1.6-1.6 c-.3-.4-.1-.9.4-.9 z"/></g><path class="face-line" d="M28.6 29 c1 1.2 2.4 1.2 3.4 0 c1 1.2 2.4 1.2 3.4 0" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg></div>
+      <div class="lens green" id="lensGreen"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="kit-line" d="M14.2 33.4 C8.8 31.8 6.6 26.4 8.4 20.8 C9.2 18.4 10.8 17.2 12.8 17.4" fill="none" stroke-width="4.4" stroke-linecap="round"/><g class="kit-line" fill="none" stroke-width="5.4" stroke-linecap="round"><path d="M43.6 38.6 L48.6 51.8"/><path d="M39.4 40.4 L35.4 52"/><path d="M21.2 40 L16 51.4"/><path d="M25.4 41 L29.8 52.2"/></g><path class="kit" d="M12.8 34 C12.6 28.4 17 25.4 23.4 25.2 C29.6 25 35 24.6 39.6 22.6 C44.6 20.4 49.6 22.6 50.6 27.6 C51.6 33.4 49.2 39.6 41.8 41.6 C35 43.4 25.4 43.2 19.6 42.2 C15.4 41.4 13 38.4 12.8 34 Z"/><path class="kit" d="M39.4 21.4 C39 16.6 39.6 11.8 41 8 C41.4 6.8 42.8 6.5 43.7 7.3 L48 11.4 C49 11.2 50 11.2 51 11.4 L55.4 7.4 C56.3 6.6 57.7 6.9 58.1 8.1 C59.2 11.8 59.6 16.4 59.2 20.6 C58.7 26.4 54.8 30 49.2 30 C43.8 30 39.8 26.6 39.4 21.4 Z"/><g class="blush"><ellipse cx="55.2" cy="24.2" rx="2.6" ry="1.6"/></g><g class="face"><ellipse cx="53.2" cy="19.2" rx="2" ry="2.6"/><path d="M57.6 22.2 h2.2 c.4 0 .6.4.3.7 l-1.1 1.1 a.5.5 0 0 1-.6 0 l-1.1-1.1 c-.3-.3-.1-.7.3-.7 z"/></g><path class="face-line" d="M56 25.8 c.8.9 1.9.9 2.6 0" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg></div>
+    </div>
+  </div>
+  <div class="readout">
+    <div class="cap">сейчас</div>
+    <div class="count num red" id="tablo" role="timer" aria-live="off">--</div>
+    <div class="cap" id="tabloCap">до зелёного</div>
+  </div>
+</section>
+
+<section class="card leave" id="leave" aria-live="polite">
+  <div class="label" id="leaveLabel">Выйти из подъезда через</div>
+  <div class="big num" id="leaveBig">-:--</div>
+  <div class="sub" id="leaveSub">&nbsp;</div>
+</section>
+
+<nav class="controls">
+  <button class="sync" id="sync" type="button"><svg class="ico ico-spark" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /><path d="M4 17v2" /><path d="M5 18H3" /></svg><span>Зелёный загорелся</span></button>
+  <div class="chips">
+    <button class="chip" id="planChip" type="button"></button>
+    <button class="chip" id="walkChip" type="button" aria-expanded="false"></button>
+    <span class="card stepper" id="walkStepper" hidden>
+      <button type="button" id="walkMinus" aria-label="меньше">−</button>
+      <span class="num" id="walkValue"></span>
+      <button type="button" id="walkPlus" aria-label="больше">+</button>
+    </span>
+  </div>
+</nav>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+import { WALK, PLANS, lightAt, leaveFor, leaveForBus, phaseAt, phaseFromTap, planFromPhase, isMeasured, msk, normalizeFeed, busArrivals } from "./core.js";
+import { BUSTIME_ROUTE_ID } from "./route40.js";
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: keep in memory only */ } },
+};
+
+let walk = store.get("walkS", WALK.doorToKerb);
+let sync = store.get("sync", null);
+let busOpen = store.get("busOpen", false);
+let snapshot = null;
+const dayKind = (ms) => { const w = msk(ms).weekday; return w <= 5 ? "weekday" : w === 6 ? "sat" : "sun"; };
+let cachedSlots = store.get("slots", {});
+
+const pad = (n) => String(n).padStart(2, "0");
+const clock = (ms, sec = false) => { const d = new Date(ms + 3 * 3600e3); return `${d.getUTCHours()}:${pad(d.getUTCMinutes())}${sec ? ":" + pad(d.getUTCSeconds()) : ""}`; };
+const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 4500);
+}
+
+// ---------- render ----------
+const last = {};
+function put(id, prop, value) {
+  const key = id + prop;
+  if (last[key] === value) return;
+  last[key] = value;
+  if (prop === "text") $(id).textContent = value; else if (prop === "class") $(id).className = value; else if (prop === "html") $(id).innerHTML = value;
+}
+
+function render() {
+  const now = Date.now();
+  const { plan, phase, synced } = phaseAt(now, sync);
+
+  const l = lightAt(now, phase);
+  const green = l.state === "green";
+  put("lensRed", "class", `lens red${green ? "" : " on"}`);
+  put("lensGreen", "class", `lens green${green ? " on" : ""}${green && l.left <= 4 ? " blink" : ""}`);
+  put("tablo", "class", `count num ${l.state}`);
+  put("tablo", "text", String(Math.ceil(l.left)));
+  put("tabloCap", "text", green ? "зелёный ещё" : "до зелёного");
+
+  const lv = leaveFor(now, phase, walk);
+  if (lv.mode === "now") {
+    put("leave", "class", "card leave now");
+    put("leaveLabel", "text", "Выходи");
+    put("leaveBig", "text", "сейчас");
+    put("leaveSub", "text", `успеешь к зелёному в ${clock(lv.onsetMs, true)}, ещё ${Math.ceil(lv.leftS)} с`);
+  } else {
+    put("leave", "class", "card leave");
+    put("leaveLabel", "text", "Выйти из подъезда через");
+    put("leaveBig", "text", mmss(lv.inS));
+    put("leaveSub", "text", `в ${clock(lv.leaveAtMs, true)}, чтобы попасть на зелёный в ${clock(lv.onsetMs, true)}`);
+  }
+
+  if (busOpen) renderBus(now, phase);
+
+  put("planChip", "html", synced
+    ? `<b>${PLANS[plan]?.label ?? "режим"}, сверено ${clock(sync.atMs)}</b><br>нажми, чтобы сбросить`
+    : `${PLANS[plan].label} · ${isMeasured(now) ? "по замерам" : "прогноз, не замерено"}`);
+  put("walkChip", "html", `<svg class="ico ico-feet" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z" /><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z" /><path d="M16 17h4" /><path d="M4 13h4" /></svg>до перехода <b>${walk} с</b>`);
+  if (!drag?.active) fitLight();
+}
+
+const HOW = {
+  moving: (a) => `едет, у «${a.where}»`,
+  terminus: (a) => `стоит на конечной, отправится в ${clock(a.departMs)}`,
+  approach: (a) => `едет к конечной, отправится ≈${clock(a.departMs)}`,
+  schedule: (a) => `по расписанию, с конечной в ${clock(a.departMs)}`,
+};
+
+/** One answer for the bus: the first one still catchable, and when to leave for it. */
+function renderBus(now, phase) {
+  let snap = snapshot, note = "";
+  if (!snap || now - snap.receivedMs > 3 * 60e3) {
+    const slots = cachedSlots[dayKind(now)];
+    snap = slots ? { buses: [], predictedMs: {}, slots, receivedMs: now } : null;
+    note = snapshot ? "нет свежих данных Bustime, это расписание" : (navigator.onLine === false ? "нет интернета, это расписание" : "подключаюсь к Bustime…");
+  }
+  if (!snap) { put("busBody", "html", `<div class="bus-main idle">${note}</div>`); return; }
+  const { arrivals, skipped } = busArrivals(snap, now);
+  const rows = arrivals.map((a) => ({ a, c: leaveForBus(now, a.etaMs, phase, walk) }));
+  const i = rows.findIndex((r) => r.c.ok);
+  const main = rows[i], next = i >= 0 ? rows[i + 1] : null;
+  const missed = (i >= 0 ? rows.slice(0, i) : rows).filter((r) => r.a.etaMs - now < 15 * 60e3).at(-1);
+  const parts = [];
+  if (main) {
+    const { a, c } = main;
+    parts.push(c.mode === "now"
+      ? `<div class="bus-main go">Выходи сейчас</div>`
+      : `<div class="bus-main go num">Выйти через ${mmss(c.inS)}</div>`);
+    parts.push(`<div class="bus-sub">автобус ≈<b class="num">${clock(a.etaMs)}</b> <span class="muted">· ${HOW[a.kind](a)}</span></div>`);
+  } else {
+    parts.push(`<div class="bus-main idle">${arrivals.length ? "на ближайшие не успеть" : "в ближайший час рейсов нет"}</div>`);
+  }
+  const extra = [];
+  if (missed) extra.push(`${clock(missed.a.etaMs)} уже не успеть`);
+  if (next) extra.push(`следующий ≈${clock(next.a.etaMs)}`);
+  if (extra.length) parts.push(`<div class="bus-extra num">${extra.join(" · ")}</div>`);
+  const bypass = skipped.filter((k) => now - k.departMs < 15 * 60e3).map((k) => clock(k.departMs));
+  if (bypass.length) parts.push(`<div class="warn">рейс ${bypass.join(", ")} ушёл в объезд, мимо остановки не проедет</div>`);
+  if (note) parts.push(`<div class="bus-extra">${note}</div>`);
+  put("busBody", "html", parts.join(""));
+  fitPanel();
+}
+
+// ---------- bus panel: swipe down to pull it out, swipe up to put it away ----------
+const CHEV_UP = `<svg class="ico ico-chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="m18 15-6-6-6 6" /></svg>`;
+const CHEV_DOWN = `<svg class="ico ico-chev" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="m6 9 6 6 6-6" /></svg>`;
+const panel = $("busPanel");
+const fullHeight = () => $("busCard").offsetHeight + 2;
+function fitPanel() {
+  if (panel.classList.contains("dragging")) return;
+  panel.style.height = busOpen ? `${fullHeight()}px` : "0px";
+  fitLight();
+}
+
+/**
+ * Give the light all the height the other blocks leave (and no more than the width allows), so it fills the
+ * screen on any phone, with or without Safari's toolbars, and shrinks when the bus panel is out.
+ */
+let lastLh = 0;
+function fitLight() {
+  const main = document.querySelector("main"), stage = document.querySelector(".signal");
+  const m = getComputedStyle(main), st = getComputedStyle(stage);
+  const gap = parseFloat(m.rowGap) || 0;
+  let others = 0;
+  for (const el of main.children) {
+    if (el === stage) continue;
+    others += el === panel ? (busOpen ? fullHeight() : 0) : el.offsetHeight;
+  }
+  const gaps = (main.children.length - 1 - (busOpen ? 0 : 1)) * gap;
+  const stageY = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom) + parseFloat(st.borderTopWidth) + parseFloat(st.borderBottomWidth);
+  const free = innerHeight - parseFloat(m.paddingTop) - parseFloat(m.paddingBottom) - gaps - others - stageY - 6;
+  const innerW = stage.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+  const byWidth = (innerW - 20 - 8) / 1.08; // housing .52·lh + gap 20 + two-digit count ≈ .56·lh
+  // The kitten perches above the housing (.37·lh) when there is room for it; otherwise it steps aside.
+  const withKitten = !busOpen && Math.min(free / 1.37, byWidth) >= 170;
+  const lh = Math.round(Math.max(busOpen ? 90 : 140, Math.min(withKitten ? free / 1.37 : free, byWidth, 400)));
+  document.body.classList.toggle("tight", !withKitten);
+  if (Math.abs(lh - lastLh) > 1) { lastLh = lh; document.documentElement.style.setProperty("--lh", `${lh}px`); }
+}
+
+function setBusOpen(open) {
+  busOpen = open; store.set("busOpen", open);
+  document.body.classList.toggle("bus-open", open);
+  panel.setAttribute("aria-hidden", String(!open));
+  $("grabber").setAttribute("aria-expanded", String(open));
+  $("grabberText").textContent = open ? "Только светофор" : "Автобус 40";
+  $("grabberChev").innerHTML = open ? CHEV_UP : CHEV_DOWN;
+  if (open) { render(); connect(); } else disconnect();
+  fitPanel();
+}
+
+let drag = null;
+addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1 || e.target.closest(".stepper")) { drag = null; return; }
+  const t = e.touches[0];
+  const onPanel = !!e.target.closest("#busPanel, #grabber");
+  drag = { x: t.clientX, y: t.clientY, t: performance.now(), from: busOpen ? fullHeight() : 0, active: false, dy: 0, onPanel };
+}, { passive: true });
+addEventListener("touchmove", (e) => {
+  if (!drag) return;
+  const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+  if (!drag.active) {
+    if (Math.abs(dy) < 10 || Math.abs(dy) < Math.abs(dx) * 1.2) return;
+    const root = document.documentElement;
+    const atTop = scrollY <= 0, atBottom = innerHeight + scrollY >= root.scrollHeight - 2;
+    // Take the gesture only when the page itself has nowhere to scroll that way.
+    if ((dy > 0 && (busOpen || !atTop)) || (dy < 0 && (!busOpen || !(atBottom || drag.onPanel)))) { drag = null; return; }
+    drag.active = true;
+    if (!busOpen) renderBus(Date.now(), phaseAt(Date.now(), sync).phase);
+    panel.classList.add("dragging");
+  }
+  e.preventDefault();
+  drag.dy = dy;
+  panel.style.height = `${Math.max(0, Math.min(fullHeight(), drag.from + dy))}px`;
+}, { passive: false });
+addEventListener("touchend", () => {
+  if (!drag?.active) { drag = null; return; }
+  const full = fullHeight(), h = Math.max(0, Math.min(full, drag.from + drag.dy));
+  const v = drag.dy / Math.max(1, performance.now() - drag.t); // px per ms, positive is down
+  panel.classList.remove("dragging");
+  drag = null;
+  setBusOpen(v > 0.35 ? true : v < -0.35 ? false : h > full / 2);
+});
+addEventListener("touchcancel", () => {
+  const was = drag?.active;
+  drag = null;
+  if (was) { panel.classList.remove("dragging"); fitPanel(); }
+});
+$("grabber").addEventListener("click", () => setBusOpen(!busOpen));
+addEventListener("resize", fitPanel);
+
+// ---------- controls ----------
+$("sync").addEventListener("click", () => {
+  const now = Date.now();
+  const before = phaseAt(now, null);
+  const phase = phaseFromTap(now);
+  const seen = planFromPhase(phase);
+  const diff = ((phase - before.phase + 150) % 100) - 50;
+  sync = { phase, atMs: now, plan: seen.plan ?? before.plan };
+  store.set("sync", sync);
+  const log = store.get("syncLog", []);
+  log.push({ atMs: now, assumed: before.plan, seen: seen.plan, offsetS: Math.round(seen.offsetS * 10) / 10, phase: Math.round(phase * 10) / 10 });
+  store.set("syncLog", log.slice(-100));
+  const mode = seen.plan === "morning" ? "сейчас утренний режим" : seen.plan === "day" ? "сейчас дневной режим" : "режим незнакомый";
+  const delta = Math.abs(diff) < 1.5 ? "прогноз совпал" : `зелёный на ${Math.abs(Math.round(diff))} с ${diff > 0 ? "позже" : "раньше"} прогноза`;
+  toast(`Сверено на час: ${mode}, ${delta}`);
+  render();
+});
+$("planChip").addEventListener("click", () => {
+  if (!phaseAt(Date.now(), sync).synced) return;
+  sync = null; store.set("sync", null); toast("Сброшено, снова по замерам"); render();
+});
+$("walkChip").addEventListener("click", () => {
+  const st = $("walkStepper"); st.hidden = !st.hidden; $("walkChip").setAttribute("aria-expanded", String(!st.hidden));
+  $("walkValue").textContent = `${walk} с`;
+});
+for (const [id, d] of [["walkMinus", -5], ["walkPlus", 5]]) {
+  $(id).addEventListener("click", () => {
+    walk = Math.min(240, Math.max(20, walk + d)); store.set("walkS", walk);
+    $("walkValue").textContent = `${walk} с`; render();
+  });
+}
+
+// ---------- Bustime live feed (socket.io v2 over a plain WebSocket), only while the bus panel is out ----------
+const WS_URL = "wss://ru.busti.me/socket.io/?EIO=3&transport=websocket";
+const CHANNEL = `ru.bustime.bus_mode10__${BUSTIME_ROUTE_ID}`;
+const BACKOFF_S = [1, 2, 4, 8, 15, 30];
+let ws = null, pingTimer = null, retry = 0, retryTimer = null, openTimer = null, slots = null;
+
+function onPayload(payload) {
+  if (!payload?.bdata_mode10) return;
+  const snap = normalizeFeed(payload, Date.now());
+  if (snap.slots) {
+    slots = snap.slots;
+    cachedSlots[dayKind(snap.receivedMs)] = slots; store.set("slots", cachedSlots);
+  }
+  snap.slots = snap.slots ?? slots ?? cachedSlots[dayKind(snap.receivedMs)] ?? null;
+  snapshot = snap;
+  render();
+}
+
+function connect() {
+  if (ws || document.hidden || !busOpen) return;
+  clearTimeout(retryTimer);
+  ws = new WebSocket(WS_URL);
+  const sock = ws;
+  openTimer = setTimeout(() => sock.close(), 5000); // a handshake that hangs gets a fresh socket
+  ws.onmessage = (ev) => {
+    const m = String(ev.data);
+    if (m[0] === "0") { const hs = JSON.parse(m.slice(1)); clearInterval(pingTimer); pingTimer = setInterval(() => ws?.readyState === 1 && ws.send("2"), hs.pingInterval || 25000); return; }
+    if (m === "40") {
+      retry = 0;
+      clearTimeout(openTimer);
+      ws.send('42["authentication",{"username":0,"password":"","os":"web"}]');
+      ws.send(`42["join","${CHANNEL}"]`);
+      ws.send(`420["rpc_bdata",{"bus_id":"${BUSTIME_ROUTE_ID}","mode":10,"mobile":0}]`);
+      return;
+    }
+    if (m.startsWith("430")) { onPayload(JSON.parse(m.slice(3))[0]); return; }
+    if (m.startsWith("42")) { const [ch, data] = JSON.parse(m.slice(2)); if (ch === CHANNEL) onPayload(data); }
+  };
+  ws.onclose = () => {
+    clearInterval(pingTimer); clearTimeout(openTimer); ws = null;
+    if (document.hidden || !busOpen) return;
+    retryTimer = setTimeout(connect, BACKOFF_S[Math.min(retry++, BACKOFF_S.length - 1)] * 1000);
+  };
+  ws.onerror = () => ws?.close();
+}
+function disconnect() { clearTimeout(retryTimer); clearTimeout(openTimer); if (ws) { const w = ws; ws = null; w.onclose = null; w.close(); clearInterval(pingTimer); } }
+
+document.addEventListener("visibilitychange", () => { if (document.hidden) disconnect(); else { render(); connect(); } });
+addEventListener("online", connect);
+
+setBusOpen(busOpen);
+render();
+setInterval(render, 250);
+
+// Without the worker the page still works, it just loads from the network; some embedded browsers refuse it.
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
